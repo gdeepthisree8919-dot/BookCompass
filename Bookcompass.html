@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BookCompass — Reading Tracker</title>
+  <meta name="description" content="BookCompass — track reading, rate books, get recommendations" />
+  <!--
+    Quick README:
+    1. Save this file as `index.html` and open in a browser.
+    2. Data saved to localStorage under key `bookcompass-data`.
+    3. Features: add books, mark status (reading/completed), rate/review, progress, simple recommendations, progress visualization.
+    4. To reset app: clear localStorage key or use Reset button in UI.
+  -->
+  <style>
+    :root{
+      --bg:#eaf8f7; /* very pale teal */
+      --card:#ffffff;
+      --muted:#6c7a7a;
+      --teal-1:#bfeff0;
+      --teal-2:#9ee6e1;
+      --teal-3:#3aa6a6;
+      --accent:#065a5a;
+      --success:#2e8b57;
+      --radius:12px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#ffffff);color:var(--accent);-webkit-font-smoothing:antialiased;padding-bottom:60px}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,var(--teal-1),var(--teal-2));display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);box-shadow:0 8px 18px rgba(6,90,90,0.06)}
+    .title{font-size:18px;font-weight:800}
+    .tag{font-size:13px;color:var(--muted)}
+    main{max-width:1100px;margin:18px auto;padding:16px;display:grid;grid-template-columns:1fr 340px;gap:18px}
+    .card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:0 8px 24px rgba(0,0,0,0.04);border:1px solid rgba(0,0,0,0.03)}
+    .books{display:grid;gap:12px;margin-top:12px}
+    .book{display:flex;gap:12px;align-items:flex-start}
+    .cover{width:56px;height:74px;border-radius:8px;background:linear-gradient(180deg,var(--teal-1),#fff);display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700}
+    .meta h4{margin:0;font-size:15px}
+    .meta p{margin:6px 0 0 0;color:var(--muted);font-size:13px}
+    .actions{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+    button{padding:8px 12px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);background:var(--card);cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--teal-1),var(--teal-2));border:none;font-weight:700}
+    form.add{display:flex;flex-direction:column;gap:8px}
+    input,textarea,select{padding:10px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);font-size:14px}
+    aside{position:sticky;top:84px}
+    .small{font-size:13px;color:var(--muted)}
+    .progressbar{width:140px;height:12px;background:rgba(0,0,0,0.06);border-radius:999px;overflow:hidden}
+    .progressbar > i{display:block;height:100%;background:linear-gradient(90deg,var(--teal-2),var(--teal-3));width:0%}
+    .chart{display:flex;gap:8px;align-items:end;height:80px}
+    .bar{width:18px;border-radius:4px;background:linear-gradient(180deg,var(--teal-3),var(--teal-2));display:flex;align-items:flex-end;justify-content:center;color:white;font-size:11px}
+    @media (max-width:920px){main{grid-template-columns:1fr;padding:12px}aside{position:relative;top:0}}
+    footer{text-align:center;padding:18px;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">BC</div>
+      <div>
+        <div class="title">BookCompass</div>
+        <div class="tag">Discover, track & love reading</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <input id="username" placeholder="Your name" style="padding:8px;border-radius:10px;border:1px solid rgba(0,0,0,0.06)" />
+      <button id="saveName">Save</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <h3 style="margin:0">My Library</h3>
+            <div class="small">Add books, set status, rate & review</div>
+          </div>
+          <div style="text-align:right"><div class="small">Books</div><div id="bookCount" style="font-weight:800">0</div></div>
+        </div>
+      </div>
+
+      <div id="booksList" class="books"></div>
+
+      <div class="card" style="margin-top:12px">
+        <h4 style="margin:0 0 8px 0">Add a book</h4>
+        <form id="addForm" class="add" onsubmit="return false;">
+          <input id="title" placeholder="Title" required />
+          <input id="author" placeholder="Author" />
+          <div style="display:flex;gap:8px">
+            <input id="pages" placeholder="Total pages (optional)" type="number" min="1" />
+            <select id="status">
+              <option value="want">Want to Read</option>
+              <option value="reading">Reading</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button id="addBtn" class="primary">Add Book</button>
+            <button id="recommendBtn">Get Recommendation</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4 style="margin:0 0 8px 0">Quick Recommendations</h4>
+        <div id="recoArea" class="small"></div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <div class="small">Profile</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
+          <div>
+            <div id="displayName" style="font-weight:800">Guest</div>
+            <div class="small" id="memberSince">Member</div>
+          </div>
+          <div style="text-align:right">
+            <div class="small">Completed</div>
+            <div id="completedCount" style="font-weight:800">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="small">Reading Progress</div>
+        <div style="margin-top:8px">
+          <div class="progressbar"><i id="progressFill"></i></div>
+          <div class="small" style="margin-top:6px">% books completed</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="small">Monthly Summary</div>
+        <div style="margin-top:10px">
+          <div class="chart" id="chartArea"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="small">Share</div>
+        <div style="margin-top:8px"><button id="shareBtn">Share my library</button></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>BookCompass • Theme: Shades of teal • Local demo</footer>
+
+  <script>
+    const SAMPLE = {
+      username: 'Guest',
+      createdAt: new Date().toISOString(),
+      books: [
+        {id:'b1',title:'The Alchemist',author:'Paulo Coelho',pages:208,readPages:208,status:'completed',rating:5,review:'Inspirational.'},
+        {id:'b2',title:'Atomic Habits',author:'James Clear',pages:320,readPages:60,status:'reading',rating:4,review:'Practical tips.'},
+        {id:'b3',title:'Dune',author:'Frank Herbert',pages:412,readPages:0,status:'want',rating:null,review:''}
+      ],
+      recommendations: [
+        {title:'Sapiens',author:'Yuval Noah Harari'},
+        {title:'The Midnight Library',author:'Matt Haig'},
+        {title:'Educated',author:'Tara Westover'}
+      ]
+    }
+
+    const STORAGE_KEY = 'bookcompass-data'
+    let state = loadState()
+
+    function loadState(){
+      try{const raw = localStorage.getItem(STORAGE_KEY); if(!raw) return structuredClone(SAMPLE); const o = JSON.parse(raw); o.books = o.books||SAMPLE.books; o.recommendations = o.recommendations||SAMPLE.recommendations; return o}catch(e){return structuredClone(SAMPLE)}
+    }
+    function saveState(){localStorage.setItem(STORAGE_KEY, JSON.stringify(state))}
+
+    const booksList = document.getElementById('booksList')
+    const bookCount = document.getElementById('bookCount')
+    const completedCount = document.getElementById('completedCount')
+    const progressFill = document.getElementById('progressFill')
+    const displayName = document.getElementById('displayName')
+    const memberSince = document.getElementById('memberSince')
+    const recoArea = document.getElementById('recoArea')
+    const chartArea = document.getElementById('chartArea')
+
+    function render(){
+      renderBooks(); renderStats(); renderRecommendations(); renderChart(); saveState()
+    }
+
+    function renderBooks(){
+      booksList.innerHTML = ''
+      state.books.forEach(book=>{
+        const el = document.createElement('div'); el.className='card book'
+        el.innerHTML = `
+          <div class="cover">${escapeInitials(book.title)}</div>
+          <div class="meta" style="flex:1">
+            <h4>${escapeHtml(book.title)}</h4>
+            <p>${escapeHtml(book.author || '')}</p>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+              <div class="small">Status: <strong>${book.status}</strong></div>
+              ${book.pages?`<div class="small">Pages: ${book.readPages}/${book.pages}</div>`:''}
+            </div>
+            <div style="margin-top:8px">
+              <div class="small">Rating: ${book.rating?('★'.repeat(book.rating)):'—'}</div>
+              <div class="small">Review: ${book.review?escapeHtml(book.review):'—'}</div>
+            </div>
+          </div>
+          <div class="actions">
+            <button data-id="${book.id}" class="toggleStatus">${book.status==='completed'?'Mark Reading':'Mark Completed'}</button>
+            <button data-id="${book.id}" class="editBtn">Edit</button>
+            <button data-id="${book.id}" class="deleteBtn">Delete</button>
+          </div>
+        `
+        booksList.appendChild(el)
+      })
+      document.querySelectorAll('.toggleStatus').forEach(b=>b.onclick=()=>toggleStatus(b.dataset.id))
+      document.querySelectorAll('.deleteBtn').forEach(b=>b.onclick=()=>deleteBook(b.dataset.id))
+      document.querySelectorAll('.editBtn').forEach(b=>b.onclick=()=>editBook(b.dataset.id))
+      bookCount.textContent = state.books.length
+    }
+
+    function renderStats(){
+      const completed = state.books.filter(b=>b.status==='completed').length
+      completedCount.textContent = completed
+      displayName.textContent = state.username||'Guest'
+      memberSince.textContent = 'Member since ' + (new Date(state.createdAt)).toLocaleDateString()
+      const pct = state.books.length?Math.round((completed/state.books.length)*100):0
+      progressFill.style.width = pct + '%'
+    }
+
+    function renderRecommendations(){
+      recoArea.innerHTML = ''
+      state.recommendations.slice(0,3).forEach(r=>{const d=document.createElement('div'); d.textContent = r.title + ' — ' + (r.author||''); recoArea.appendChild(d)})
+    }
+
+    function renderChart(){
+      // simple monthly summary mock: counts per status
+      chartArea.innerHTML = ''
+      const want = state.books.filter(b=>b.status==='want').length
+      const reading = state.books.filter(b=>b.status==='reading').length
+      const completed = state.books.filter(b=>b.status==='completed').length
+      const max = Math.max(want,reading,completed,1)
+      const data = [ {label:'Want',v:want},{label:'Reading',v:reading},{label:'Done',v:completed} ]
+      data.forEach(d=>{
+        const h = Math.round((d.v/max)*80)
+        const bar = document.createElement('div'); bar.className='bar'; bar.style.height = (h? h:4) + 'px'; bar.title = d.label + ': ' + d.v
+        bar.innerHTML = `<div style="padding-bottom:6px;color:rgba(255,255,255,0.95);font-weight:700;">${d.v||''}</div>`
+        chartArea.appendChild(bar)
+      })
+    }
+
+    // actions
+    document.getElementById('addBtn').onclick = ()=>{
+      const title = document.getElementById('title').value.trim()
+      if(!title){alert('Add a title');return}
+      const author = document.getElementById('author').value.trim()
+      const pages = parseInt(document.getElementById('pages').value,10) || null
+      const status = document.getElementById('status').value
+      const id = 'b' + Date.now()
+      state.books.unshift({id,title,author,pages,readPages: status==='completed' && pages?pages:0,status,rating:null,review:''})
+      document.getElementById('title').value='';document.getElementById('author').value='';document.getElementById('pages').value=''
+      render()
+    }
+
+    document.getElementById('recommendBtn').onclick = ()=>{
+      // simple sample algorithm: recommend a book not present
+      const existing = state.books.map(b=>b.title.toLowerCase())
+      const pool = ['Normal People','The Nightingale','The Silent Patient','Where the Crawdads Sing','The Hobbit']
+      const pick = pool.find(p=>!existing.includes(p.toLowerCase())) || pool[Math.floor(Math.random()*pool.length)]
+      alert('Recommendation: ' + pick)
+    }
+
+    document.getElementById('saveName').onclick = ()=>{const v = document.getElementById('username').value.trim() || 'Guest'; state.username = v; saveState(); render()}
+    document.getElementById('resetBtn').onclick = ()=>{if(!confirm('Reset app data?')) return; localStorage.removeItem(STORAGE_KEY); state = loadState(); render()}
+
+    function toggleStatus(id){const b = state.books.find(x=>x.id===id); if(!b) return; if(b.status==='completed'){b.status='reading'; b.readPages = b.pages?Math.max(0, b.readPages-10):b.readPages}else{b.status='completed'; if(b.pages) b.readPages = b.pages; } render()}
+
+    function deleteBook(id){ if(!confirm('Delete this book?')) return; state.books = state.books.filter(b=>b.id!==id); render() }
+
+    function editBook(id){ const b = state.books.find(x=>x.id===id); if(!b) return; const newTitle = prompt('Title', b.title); if(newTitle===null) return; b.title = newTitle.trim(); const newAuthor = prompt('Author', b.author||''); if(newAuthor!==null) b.author = newAuthor.trim(); const r = prompt('Rating (1-5)', b.rating||''); if(r!==null){ const rn = parseInt(r,10); b.rating = (rn>=1 && rn<=5)?rn:null } const rev = prompt('Review', b.review||''); if(rev!==null) b.review = rev; render() }
+
+    document.getElementById('shareBtn').onclick = ()=>{const text = `${state.username||'I'} have ${state.books.length} books in BookCompass. Completed: ${state.books.filter(b=>b.status==='completed').length}.`; if(navigator.share){navigator.share({title:'My BookCompass Library',text})}else{navigator.clipboard && navigator.clipboard.writeText(text).then(()=>alert('Library copied to clipboard'))}}
+
+    // utilities
+    function escapeHtml(s){return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
+    function escapeInitials(title){ if(!title) return 'BK'; const parts = title.split(' '); return (parts[0][0] + (parts[1]?parts[1][0]:'')).toUpperCase() }
+
+    render()
+    console.log('BookCompass loaded — local demo. To reset, click Reset or clear localStorage key:', STORAGE_KEY)
+  </script>
+</body>
+</html>
